@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Golf Scorecard</title>
+<meta name="theme-color" content="#2e7d32">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Golf">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  :root {
+    --green: #2e7d32;
+    --green-dark: #1b5e20;
+    --paper: #fcfcf7;
+    --line: #d6d6c8;
+    --ink: #1c1c1c;
+    --muted: #8a8a7c;
+    --under: #c62828;
+    --over: #1a4f8a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ---------- Setup ---------- */
+  #setup { max-width: 420px; margin: 0 auto; padding: 16px; }
+  #setup h1 {
+    font-size: 22px; margin: 8px 0 16px; color: var(--green-dark);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .preset-btn {
+    display: block; width: 100%; min-height: 56px;
+    background: var(--green); color: #fff; border: none; border-radius: 12px;
+    font-size: 19px; font-weight: 600; margin-bottom: 20px; cursor: pointer;
+  }
+  .preset-btn:active { background: var(--green-dark); }
+  .preset-btn small { display: block; font-weight: 400; font-size: 13px; opacity: .85; margin-top: 2px; }
+  .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+  .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+  fieldset { border: none; margin: 0 0 18px; padding: 0; }
+  legend { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 0; margin-bottom: 8px; }
+  .seg { display: flex; gap: 8px; }
+  .seg button {
+    flex: 1; min-height: 44px; border: 1.5px solid var(--line); border-radius: 10px;
+    background: #fff; font-size: 16px; cursor: pointer; color: var(--ink);
+  }
+  .seg button.sel { border-color: var(--green); background: #e8f3e9; color: var(--green-dark); font-weight: 600; }
+  #customHoles {
+    width: 100%; min-height: 44px; margin-top: 8px; border: 1.5px solid var(--line);
+    border-radius: 10px; font-size: 16px; padding: 0 12px; background:#fff; display: none;
+  }
+  .player-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .player-row input {
+    flex: 1; min-height: 44px; border: 1.5px solid var(--line); border-radius: 10px;
+    font-size: 16px; padding: 0 12px; background: #fff;
+    -webkit-user-select: text; user-select: text;
+  }
+  .player-row button {
+    width: 44px; min-height: 44px; border: 1.5px solid var(--line); border-radius: 10px;
+    background: #fff; font-size: 20px; color: var(--muted); cursor: pointer;
+  }
+  #addPlayer {
+    min-height: 44px; width: 100%; border: 1.5px dashed var(--line); border-radius: 10px;
+    background: none; font-size: 15px; color: var(--green-dark); cursor: pointer;
+  }
+  #parGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+  .par-row { display: flex; align-items: center; gap: 6px; }
+  .par-row span { font-size: 14px; color: var(--muted); width: 34px; font-variant-numeric: tabular-nums; }
+  .par-row button {
+    flex: 1; min-height: 40px; border: 1.5px solid var(--line); border-radius: 8px;
+    background: #fff; font-size: 15px; cursor: pointer;
+  }
+  .par-row button.sel { border-color: var(--green); background: #e8f3e9; font-weight: 600; }
+  #startBtn {
+    display: block; width: 100%; min-height: 52px; margin-top: 4px;
+    background: var(--green-dark); color: #fff; border: none; border-radius: 12px;
+    font-size: 18px; font-weight: 600; cursor: pointer;
+  }
+
+  /* ---------- Scorecard ---------- */
+  #card { display: none; flex-direction: column; height: 100dvh; padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); }
+  #card.active { display: flex; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 4px; }
+  .topbar h1 { font-size: 16px; margin: 0; color: var(--green-dark); font-weight: 700; }
+  #newRound {
+    min-height: 32px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 8px;
+    background: #fff; font-size: 13px; color: var(--muted); cursor: pointer;
+  }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; flex: 1; }
+  th, td { border: 1px solid var(--line); text-align: center; padding: 0; }
+  thead th { background: #eef3ec; color: var(--green-dark); font-size: 13px; font-weight: 700; height: 30px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 2px; }
+  col.c-hul { width: 12%; }
+  col.c-par { width: 12%; }
+  td.hul { background: #f4f4ec; font-weight: 600; font-size: 14px; color: var(--muted); }
+  td.par { font-size: 14px; color: var(--muted); }
+  td.cell { cursor: pointer; font-size: 17px; position: relative; }
+  td.cell:active { background: #eef6ee; }
+  .mark { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; line-height: 1; }
+  .birdie  { border: 1.5px solid var(--under); border-radius: 50%; color: var(--under); }
+  .eagle   { border: 1.5px solid var(--under); border-radius: 50%; box-shadow: 0 0 0 3px var(--paper), 0 0 0 4.5px var(--under); color: var(--under); }
+  .bogey   { border: 1.5px solid var(--over); color: var(--over); }
+  .dbogey  { border: 1.5px solid var(--over); box-shadow: 0 0 0 3px var(--paper), 0 0 0 4.5px var(--over); color: var(--over); }
+  tfoot td { font-weight: 700; background: #eef3ec; font-size: 15px; height: 34px; }
+  tfoot td.lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; font-weight: 600; }
+  .vs-under { color: var(--under); }
+  .vs-over { color: var(--over); }
+  .scroll-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .scroll-wrap.scrollable { overflow-y: auto; }
+</style>
+</head>
+<body>
+
+<div id="setup" class="screen active">
+  <h1>⛳ Golf Scorecard</h1>
+  <button class="preset-btn" id="presetBtn">Par 3-bane<small>9 huller · par 3 · start med ét tryk</small></button>
+  <div class="divider">eller tilpas runden</div>
+
+  <fieldset>
+    <legend>Antal huller</legend>
+    <div class="seg" id="holeSeg">
+      <button data-holes="9" class="sel">9</button>
+      <button data-holes="18">18</button>
+      <button data-holes="custom">Andet</button>
+    </div>
+    <input type="number" id="customHoles" min="1" max="36" inputmode="numeric" placeholder="Antal huller (1–36)">
+  </fieldset>
+
+  <fieldset>
+    <legend>Spillere (1–4)</legend>
+    <div id="playerList"></div>
+    <button id="addPlayer">+ Tilføj spiller</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>Par pr. hul</legend>
+    <div id="parGrid"></div>
+  </fieldset>
+
+  <button id="startBtn">Start runde</button>
+</div>
+
+<div id="card" class="screen">
+  <div class="topbar">
+    <h1>⛳ Scorekort</h1>
+    <button id="newRound">Ny runde</button>
+  </div>
+  <div class="scroll-wrap" id="scrollWrap">
+    <table id="scoreTable"></table>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var STORAGE_KEY = "golf-round-v1";
+  var round = null; // { pars: [..], players: [".."], scores: [hole][player] | null }
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- setup state ---------- */
+  var setupHoles = 9;
+
+  function holeCount() {
+    if (setupHoles === "custom") {
+      var n = parseInt($("customHoles").value, 10);
+      return (n >= 1 && n <= 36) ? n : null;
+    }
+    return setupHoles;
+  }
+
+  $("holeSeg").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    setupHoles = b.dataset.holes === "custom" ? "custom" : parseInt(b.dataset.holes, 10);
+    Array.prototype.forEach.call($("holeSeg").children, function (x) { x.classList.toggle("sel", x === b); });
+    $("customHoles").style.display = setupHoles === "custom" ? "block" : "none";
+    renderParGrid();
+  });
+  $("customHoles").addEventListener("input", renderParGrid);
+
+  /* players */
+  function addPlayerRow(name) {
+    var list = $("playerList");
+    if (list.children.length >= 4) return;
+    var row = document.createElement("div");
+    row.className = "player-row";
+    var input = document.createElement("input");
+    input.type = "text";
+    input.maxLength = 12;
+    input.placeholder = "Spiller " + (list.children.length + 1);
+    input.value = name || "";
+    var del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "✕";
+    del.addEventListener("click", function () {
+      if (list.children.length > 1) { row.remove(); refreshPlaceholders(); }
+    });
+    row.appendChild(input); row.appendChild(del);
+    list.appendChild(row);
+  }
+  function refreshPlaceholders() {
+    Array.prototype.forEach.call($("playerList").querySelectorAll("input"), function (inp, i) {
+      inp.placeholder = "Spiller " + (i + 1);
+    });
+  }
+  $("addPlayer").addEventListener("click", function () { addPlayerRow(); });
+  addPlayerRow();
+
+  function getPlayers() {
+    var names = [];
+    Array.prototype.forEach.call($("playerList").querySelectorAll("input"), function (inp, i) {
+      var v = inp.value.trim();
+      names.push(v || "Spiller " + (i + 1));
+    });
+    return names.slice(0, 4);
+  }
+
+  /* par grid */
+  var parChoices = [];
+  function renderParGrid() {
+    var n = holeCount() || 0;
+    var grid = $("parGrid");
+    grid.innerHTML = "";
+    parChoices = parChoices.slice(0, n);
+    for (var h = 0; h < n; h++) {
+      if (parChoices[h] === undefined) parChoices[h] = 4;
+      var row = document.createElement("div");
+      row.className = "par-row";
+      var lab = document.createElement("span");
+      lab.textContent = (h + 1) + ".";
+      row.appendChild(lab);
+      [3, 4, 5].forEach(function (p) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = p;
+        b.className = parChoices[this] === p ? "sel" : "";
+        var hh = this;
+        b.addEventListener("click", function () { parChoices[hh] = p; renderParGrid(); });
+        row.appendChild(b);
+      }, h);
+      grid.appendChild(row);
+    }
+  }
+  renderParGrid();
+
+  /* start */
+  function startRound(pars, players) {
+    round = {
+      pars: pars,
+      players: players,
+      scores: pars.map(function () { return players.map(function () { return null; }); })
+    };
+    save();
+    showCard();
+  }
+
+  $("presetBtn").addEventListener("click", function () {
+    startRound([3, 3, 3, 3, 3, 3, 3, 3, 3], getPlayers());
+  });
+
+  $("startBtn").addEventListener("click", function () {
+    var n = holeCount();
+    if (!n) { alert("Vælg et gyldigt antal huller (1–36)."); return; }
+    startRound(parChoices.slice(0, n), getPlayers());
+  });
+
+  /* ---------- scorecard ---------- */
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(round)); } catch (e) {}
+  }
+
+  function fmtVsPar(d) {
+    if (d === 0) return "E";
+    return d > 0 ? "+" + d : "−" + (-d);
+  }
+
+  function markClass(score, par) {
+    var d = score - par;
+    if (d <= -2) return "eagle";
+    if (d === -1) return "birdie";
+    if (d === 0) return "";
+    if (d === 1) return "bogey";
+    return "dbogey";
+  }
+
+  function renderCard() {
+    var t = $("scoreTable");
+    var nP = round.players.length, nH = round.pars.length;
+    var html = "<colgroup><col class='c-hul'><col class='c-par'>";
+    for (var i = 0; i < nP; i++) html += "<col>";
+    html += "</colgroup><thead><tr><th>Hul</th><th>Par</th>";
+    round.players.forEach(function (p) { html += "<th>" + escapeHtml(p) + "</th>"; });
+    html += "</tr></thead><tbody>";
+    for (var h = 0; h < nH; h++) {
+      html += "<tr><td class='hul'>" + (h + 1) + "</td><td class='par'>" + round.pars[h] + "</td>";
+      for (var p = 0; p < nP; p++) {
+        var s = round.scores[h][p];
+        var inner = "";
+        if (s !== null) {
+          var cls = markClass(s, round.pars[h]);
+          inner = "<span class='mark " + cls + "'>" + s + "</span>";
+        }
+        html += "<td class='cell' data-h='" + h + "' data-p='" + p + "'>" + inner + "</td>";
+      }
+      html += "</tr>";
+    }
+    html += "</tbody><tfoot><tr><td class='lbl' colspan='2'>Total</td>";
+    var totals = [], vs = [];
+    for (var p2 = 0; p2 < nP; p2++) {
+      var tot = 0, parSum = 0, any = false;
+      for (var h2 = 0; h2 < nH; h2++) {
+        var sc = round.scores[h2][p2];
+        if (sc !== null) { tot += sc; parSum += round.pars[h2]; any = true; }
+      }
+      totals.push(any ? tot : "");
+      vs.push(any ? tot - parSum : null);
+    }
+    totals.forEach(function (tt) { html += "<td>" + tt + "</td>"; });
+    html += "</tr><tr><td class='lbl' colspan='2'>Mod par</td>";
+    vs.forEach(function (d) {
+      if (d === null) { html += "<td></td>"; return; }
+      var c = d < 0 ? "vs-under" : (d > 0 ? "vs-over" : "");
+      html += "<td class='" + c + "'>" + fmtVsPar(d) + "</td>";
+    });
+    html += "</tr></tfoot>";
+    t.innerHTML = html;
+    $("scrollWrap").classList.toggle("scrollable", nH > 9);
+    fitRows(nH);
+  }
+
+  function fitRows(nH) {
+    // 9-hole rounds must fit without scrolling on a 390x844 viewport
+    if (nH > 9) { document.querySelectorAll("#scoreTable tbody td").forEach(function (td) { td.style.height = "44px"; }); return; }
+    var wrap = $("scrollWrap");
+    var avail = wrap.clientHeight - 30 /*thead*/ - 2 * 34 /*tfoot*/ - 4;
+    var rowH = Math.max(34, Math.min(56, Math.floor(avail / nH)));
+    document.querySelectorAll("#scoreTable tbody td").forEach(function (td) { td.style.height = rowH + "px"; });
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  /* tap = +1, long-press = -1 */
+  var pressTimer = null, longPressed = false;
+  var tableEl = $("scoreTable");
+
+  function cellFromEvent(e) {
+    var td = e.target.closest("td.cell");
+    if (!td) return null;
+    return { h: parseInt(td.dataset.h, 10), p: parseInt(td.dataset.p, 10) };
+  }
+
+  tableEl.addEventListener("pointerdown", function (e) {
+    var c = cellFromEvent(e);
+    if (!c) return;
+    longPressed = false;
+    pressTimer = setTimeout(function () {
+      longPressed = true;
+      bump(c.h, c.p, -1);
+      if (navigator.vibrate) navigator.vibrate(10);
+    }, 450);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
+    tableEl.addEventListener(ev, function () { clearTimeout(pressTimer); });
+  });
+  tableEl.addEventListener("click", function (e) {
+    var c = cellFromEvent(e);
+    if (!c) return;
+    if (longPressed) { longPressed = false; return; }
+    bump(c.h, c.p, +1);
+  });
+  tableEl.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  function bump(h, p, d) {
+    var s = round.scores[h][p];
+    if (d > 0) {
+      round.scores[h][p] = s === null ? 1 : s + 1;
+    } else {
+      if (s === null) return;
+      round.scores[h][p] = s <= 1 ? null : s - 1;
+    }
+    save();
+    renderCard();
+  }
+
+  $("newRound").addEventListener("click", function () {
+    if (!confirm("Start en ny runde? Den nuværende runde slettes.")) return;
+    round = null;
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    showSetup();
+  });
+
+  function showCard() {
+    $("setup").classList.remove("active");
+    $("card").classList.add("active");
+    renderCard();
+  }
+  function showSetup() {
+    $("card").classList.remove("active");
+    $("setup").classList.add("active");
+  }
+
+  /* restore */
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved && saved.pars && saved.players && saved.scores) {
+      round = saved;
+      showCard();
+    }
+  } catch (e) {}
+
+  window.addEventListener("resize", function () { if (round) fitRows(round.pars.length); });
+
+  /* service worker */
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>
